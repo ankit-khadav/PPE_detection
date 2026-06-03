@@ -1,0 +1,57 @@
+# How often to actually run the PPE model (seconds). Higher = slower updates, calmer console.
+ppe_inference_interval: 1.0      # try 1.5 or 2.0 if you want it even more deliberate
+
+# Minimum seconds between console log lines, even if state changed.
+log_min_interval: 2.0
+
+# ===== Model paths =====
+models:
+  person_detector: "models/pretrained/yolov8n.pt"
+
+  # Backend: "local" or "roboflow"
+  ppe_backend: "local"
+
+  # Used when ppe_backend == "local"
+  ppe_detector_local: "models/pretrained/best.pt"
+
+  # Used when ppe_backend == "roboflow" (kept for future flexibility)
+  ppe_detector_roboflow:
+    model_id: ""
+    api_key_env: "ROBOFLOW_API_KEY"
+    inference_interval_seconds: 0.5
+
+# ===== Camera / Video source =====
+source:
+  type: "webcam"
+  webcam_index: 0
+  rtsp_url: ""
+  video_path: ""
+
+# ===== Detection thresholds =====
+detection:
+  confidence_threshold: 0.25
+  iou_threshold: 0.45
+
+# ===== PPE-to-person matching =====
+ppe_matching:
+  containment_ratio: 0.5
+  # This model has explicit NO-Hardhat / NO-Safety Vest / NO-Gloves classes,
+  # so absence of a detection should stay "unknown" (we trust the model).
+  infer_missing_when_absent: false
+
+# ===== Output =====
+output:
+  show_video_window: true
+  alert_on_missing_only: false
+
+# === New: settings used by run1_inference.py (YOLOS model) ===
+yolos:
+  enabled: true
+  model_path: "models/pretrained/yolos_ppe"
+  confidence_threshold: 0.35      # YOLOS scores tend to be a bit lower; 0.30–0.40 is typical
+  device: "auto"                  # "auto" / "mps" / "cuda" / "cpu"
+  throttle_seconds: 0.25          # run YOLOS at ~4 fps and reuse last result; keeps webcam smooth
+  infer_missing_when_absent: false  # set true ONLY if this model has no NO-* labels
+
+# Reused by run1_inference.py (already present from your existing setup):
+# camera:, models.person_detector:, iou_threshold:

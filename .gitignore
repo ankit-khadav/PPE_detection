@@ -1,0 +1,175 @@
+# ---------------------------------------------------------------
+# Python
+# ---------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg
+*.egg-info/
+.eggs/
+build/
+dist/
+develop-eggs/
+downloads/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+MANIFEST
+.installed.cfg
+pip-log.txt
+pip-delete-this-directory.txt
+
+# ---------------------------------------------------------------
+# Virtual environments
+# ---------------------------------------------------------------
+venv/
+env/
+.venv/
+.env/
+ENV/
+env.bak/
+venv.bak/
+
+# ---------------------------------------------------------------
+# Environment / secrets
+# ---------------------------------------------------------------
+.env
+.env.local
+.env.*.local
+*.env
+secrets.yaml
+secrets.json
+config.local.yaml
+
+# ---------------------------------------------------------------
+# Testing / coverage
+# ---------------------------------------------------------------
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+nosetests.xml
+coverage.xml
+*.cover
+*.py,cover
+.hypothesis/
+
+# ---------------------------------------------------------------
+# Jupyter / IPython
+# ---------------------------------------------------------------
+.ipynb_checkpoints
+*.ipynb_checkpoints/
+profile_default/
+ipython_config.py
+
+# ---------------------------------------------------------------
+# ML model weights & checkpoints  (too big for git — use Git LFS or release artifacts)
+# ---------------------------------------------------------------
+*.pt
+*.pth
+*.onnx
+*.engine
+*.tflite
+*.h5
+*.pb
+*.weights
+*.bin
+*.safetensors
+
+# ---------------------------------------------------------------
+# Ultralytics / YOLO training output
+# ---------------------------------------------------------------
+runs/
+yolov8n.pt
+yolov8s.pt
+yolov8m.pt
+yolov8l.pt
+yolov8x.pt
+last.pt
+best.pt
+results.csv
+results.png
+confusion_matrix*.png
+labels*.jpg
+train_batch*.jpg
+val_batch*.jpg
+
+# ---------------------------------------------------------------
+# Datasets (raw images / labels — usually too large)
+# ---------------------------------------------------------------
+data/
+datasets/
+dataset/
+*.zip
+*.tar
+*.tar.gz
+*.7z
+
+# ---------------------------------------------------------------
+# Snapshots / captured frames / debug video
+# ---------------------------------------------------------------
+snapshots/
+captures/
+debug_frames/
+*.mp4
+*.avi
+*.mov
+*.mkv
+# (allow small demo clips checked in under samples/ if you wish — uncomment below)
+# !samples/*.mp4
+
+# ---------------------------------------------------------------
+# Frontend (Node / Vite / React) — for Phase 7
+# ---------------------------------------------------------------
+node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.pnpm-store/
+
+# ---------------------------------------------------------------
+# Docker
+# ---------------------------------------------------------------
+.docker/
+docker-compose.override.yml
+
+# MongoDB local data dir (if you bind-mount it)
+mongo-data/
+mongodb-data/
+
+# ---------------------------------------------------------------
+# Editors / IDEs / OS
+# ---------------------------------------------------------------
+.vscode/
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---------------------------------------------------------------
+# Logs
+# ---------------------------------------------------------------
+*.log
+logs/
+
+# ---------------------------------------------------------------
+# Misc
+# ---------------------------------------------------------------
+*.bak
+*.tmp
+*.cache
