@@ -1,4 +1,4 @@
-# Python
+# ───────────── Python ─────────────
 __pycache__/
 *.py[cod]
 *.pyo
@@ -10,34 +10,53 @@ build/
 venv/
 .venv/
 env/
+.ipynb_checkpoints/
 
-# Model weights (large files — store separately)
+# ───────────── Model weights (large — keep out of git) ─────────────
 *.pt
 *.onnx
 *.engine
+*.tflite
+*.mlmodel
 models/pretrained/.cache/
-
-# Training outputs
-backend/runs/
-backend/snapshots/
-backend/training_data/raw/
-
-# OpenVINO compiled model
 backend/yolov8n_openvino_model/
 
-# Node
+# ───────────── Dataset (large — images/labels/backups not committed) ─────────────
+# Pipeline scripts, *.yaml configs and the *.md guides ARE committed; the data itself is not.
+data/images/
+data/labels/
+data/labels_person_scaffold/
+data/Pretrained/
+data/*_backup_*/
+data/data_labels_backup_*/
+data/review_vis/
+data/train_weighted.txt
+data/data_weighted.yaml
+*.cache
+backend/training_data/
+
+# ───────────── Training / run outputs ─────────────
+runs/
+data/runs/
+backend/runs/
+backend/snapshots/
+
+# ───────────── Node / frontend ─────────────
 node_modules/
 web/dist/
 web/.vite/
 
-# OS
+# ───────────── OS ─────────────
 .DS_Store
 Thumbs.db
 
-# Logs
+# ───────────── Logs ─────────────
 *.log
 nohup.out
 
-# IDE
+# ───────────── IDE ─────────────
 .vscode/
 .idea/
+
+# ───────────── Local-only docs / scratch ─────────────
+*.docx

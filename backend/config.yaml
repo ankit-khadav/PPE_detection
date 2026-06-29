@@ -8,7 +8,7 @@ log_min_interval: 2.0
 models:
   person_detector: "yolov8n.pt"
   ppe_backend: "local"
-  ppe_detector_local: "../models/pretrained/ppe_full.pt"
+  ppe_detector_local: "../models/pretrained/ppe_smoke.pt"
   ppe_detector_roboflow:
     model_id: ""
     api_key_env: "ROBOFLOW_API_KEY"
@@ -29,7 +29,7 @@ cameras:
   - id: "CAM-02"
     name: "EZVIZ-CAM"
     type: "rtsp"
-    rtsp_url: "rtsp://admin:VZKTKE@192.168.0.43:554/ch1/main"
+    rtsp_url: "rtsp://USERNAME:PASSWORD@CAMERA_IP:554/ch1/main"   # set your camera's RTSP URL locally; do not commit credentials
     risk: "high"
     enabled: true
 
@@ -49,6 +49,16 @@ detection:
 ppe_matching:
   containment_ratio: 0.35
   infer_missing_when_absent: true
+
+# ===== Database (MySQL) =====
+# Env vars override these: MYSQL_HOST / MYSQL_PORT / MYSQL_USER /
+# MYSQL_PASSWORD / MYSQL_DB. The database and table are created automatically.
+database:
+  host: "localhost"
+  port: 3306
+  user: "root"
+  password: ""
+  name: "ppe_detection"
 
 # ===== Output =====
 output:

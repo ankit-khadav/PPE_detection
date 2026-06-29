@@ -1,0 +1,19 @@
+# PPE detection dataset — 6-class scheme (office / warehouse environment).
+# Matches the backend postprocess: helmet / vest / gloves, each worn vs not_worn.
+# Person is detected separately by the dedicated COCO detector, so it is not a class here.
+#
+# 'path' must point to this dataset folder on the training machine.
+
+path: /Users/Ankit.Khadav/Desktop/PPE_Detection_Refined/PPE-Detection/data
+train: images/train
+val: images/val
+test: images/test
+
+nc: 6
+names:
+  0: Helmet
+  1: no_helmet
+  2: Vest
+  3: no_vest
+  4: Gloves
+  5: no_gloves

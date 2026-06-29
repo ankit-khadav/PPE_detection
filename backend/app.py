@@ -1,5 +1,6 @@
 import asyncio
 import json
+import os
 import queue
 import threading
 import time
@@ -13,7 +14,7 @@ import yaml
 from fastapi import FastAPI, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response, StreamingResponse
-from motor.motor_asyncio import AsyncIOMotorClient
+import aiomysql
 from ultralytics import YOLO
 
 from src.postprocess import assign_ppe_to_persons, CATEGORIES
@@ -52,9 +53,119 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# ── MongoDB ──────────────────────────────────────────────────────────────
-mongo_client = AsyncIOMotorClient("mongodb://localhost:27017")
-db = mongo_client["ppe_detection"]
+# ── MySQL ────────────────────────────────────────────────────────────────
+# Connection settings come from config.yaml (database.*) and can be overridden
+# by environment variables (MYSQL_HOST / MYSQL_PORT / MYSQL_USER /
+# MYSQL_PASSWORD / MYSQL_DB).
+_db_cfg     = _cfg("database", {}) or {}
+DB_HOST     = os.getenv("MYSQL_HOST",     str(_db_cfg.get("host", "localhost")))
+DB_PORT     = int(os.getenv("MYSQL_PORT", str(_db_cfg.get("port", 3306))))
+DB_USER     = os.getenv("MYSQL_USER",     str(_db_cfg.get("user", "root")))
+DB_PASSWORD = os.getenv("MYSQL_PASSWORD", str(_db_cfg.get("password", "")))
+DB_NAME     = os.getenv("MYSQL_DB",       str(_db_cfg.get("name", "ppe_detection")))
+
+# Async connection pool, created on startup.
+db_pool = None
+
+
+async def _init_db():
+    """Create the database/table if missing and open a connection pool."""
+    global db_pool
+    # Connect without selecting a DB so we can create it if it does not exist.
+    conn = await aiomysql.connect(
+        host=DB_HOST, port=DB_PORT, user=DB_USER, password=DB_PASSWORD,
+        autocommit=True,
+    )
+    try:
+        async with conn.cursor() as cur:
+            await cur.execute(
+                f"CREATE DATABASE IF NOT EXISTS `{DB_NAME}` "
+                f"CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+            )
+    finally:
+        conn.close()
+
+    db_pool = await aiomysql.create_pool(
+        host=DB_HOST, port=DB_PORT, user=DB_USER, password=DB_PASSWORD,
+        db=DB_NAME, autocommit=True, minsize=1, maxsize=5,
+    )
+    async with db_pool.acquire() as conn:
+        async with conn.cursor() as cur:
+            await cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS events (
+                    id               INT AUTO_INCREMENT PRIMARY KEY,
+                    eventId          VARCHAR(64) UNIQUE,
+                    timestamp        VARCHAR(40),
+                    type             VARCHAR(32),
+                    cameraId         VARCHAR(64),
+                    zoneId           VARCHAR(128),
+                    zoneRisk         VARCHAR(32),
+                    trackId          VARCHAR(32),
+                    violations       TEXT,
+                    snapshotUrl      TEXT,
+                    complianceStatus VARCHAR(32),
+                    INDEX idx_timestamp (timestamp),
+                    INDEX idx_type (type)
+                ) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci
+                """
+            )
+    print(f"[app] MySQL ready at {DB_HOST}:{DB_PORT}/{DB_NAME}")
+
+
+_EVENT_COLS = (
+    "eventId", "timestamp", "type", "cameraId", "zoneId", "zoneRisk",
+    "trackId", "violations", "snapshotUrl", "complianceStatus",
+)
+
+
+async def _insert_event(event: dict):
+    """Persist a single event. `violations` (a list) is stored as JSON text."""
+    if db_pool is None:
+        return
+    values = (
+        event.get("eventId"), event.get("timestamp"), event.get("type"),
+        event.get("cameraId"), event.get("zoneId"), event.get("zoneRisk"),
+        event.get("trackId"), json.dumps(event.get("violations", [])),
+        event.get("snapshotUrl"), event.get("complianceStatus"),
+    )
+    async with db_pool.acquire() as conn:
+        async with conn.cursor() as cur:
+            await cur.execute(
+                "INSERT IGNORE INTO events "
+                "(eventId, timestamp, type, cameraId, zoneId, zoneRisk, "
+                " trackId, violations, snapshotUrl, complianceStatus) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                values,
+            )
+
+
+def _row_to_event(row: dict) -> dict:
+    """Convert a DB row back into the event dict shape the API returns."""
+    e = dict(row)
+    raw = e.get("violations")
+    try:
+        e["violations"] = json.loads(raw) if raw else []
+    except Exception:
+        e["violations"] = []
+    return e
+
+
+async def _fetch_events(where: str = "", limit: int = 50) -> list:
+    """Read events newest-first, optionally filtered, as a list of dicts."""
+    if db_pool is None:
+        return []
+    sql = "SELECT " + ", ".join(_EVENT_COLS) + " FROM events"
+    if where:
+        sql += " WHERE " + where
+    sql += " ORDER BY timestamp DESC"
+    if limit:
+        sql += f" LIMIT {int(limit)}"
+    async with db_pool.acquire() as conn:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            await cur.execute(sql)
+            rows = await cur.fetchall()
+    return [_row_to_event(r) for r in rows]
 
 # ── Models ───────────────────────────────────────────────────────────────
 person_path = BASE / _cfg("models.person_detector", "yolov8n.pt")
@@ -767,13 +878,13 @@ async def _broadcast_ws(msg: str):
                 connected_clients.remove(ws)
 
 
-# ── Background: drain event queue → MongoDB ───────────────────────────────
+# ── Background: drain event queue → MySQL ─────────────────────────────────
 async def _process_events():
     while True:
         try:
             event = event_queue.get_nowait()
             try:
-                await db.events.insert_one(event)
+                await _insert_event(event)
             except Exception:
                 pass
             msg = json.dumps({k: v for k, v in event.items() if k != "_id"})
@@ -791,6 +902,10 @@ async def _process_events():
 async def startup():
     global _event_loop
     _event_loop = asyncio.get_event_loop()
+    try:
+        await _init_db()
+    except Exception as e:
+        print(f"[app] WARNING: MySQL init failed ({e}); events will not be persisted")
     asyncio.create_task(_process_events())
 
     cameras_cfg = _cfg("cameras", [])
@@ -813,6 +928,15 @@ async def startup():
         )
         t.start()
         print(f"[app] started {cam_id} ({cam.get('name','')} · {cam.get('type','webcam')})")
+
+
+@app.on_event("shutdown")
+async def shutdown():
+    global db_pool
+    if db_pool is not None:
+        db_pool.close()
+        await db_pool.wait_closed()
+        db_pool = None
 
 
 # ── Endpoints ─────────────────────────────────────────────────────────────
@@ -986,11 +1110,7 @@ def get_live_events_by_cam(cam_id: str):
 async def export_csv():
     all_events: list = []
     try:
-        db_events = await db.events.find(
-            {"type": {"$ne": "entry"}},
-        ).sort("timestamp", -1).to_list(5000)
-        for e in db_events:
-            e["_id"] = str(e["_id"])
+        db_events = await _fetch_events(where="type <> 'entry'", limit=5000)
         all_events.extend(db_events)
     except Exception:
         pass
@@ -1080,9 +1200,6 @@ async def add_camera(body: dict):
 @app.get("/events")
 async def get_events():
     try:
-        events = await db.events.find().sort("timestamp", -1).limit(50).to_list(50)
-        for e in events:
-            e["_id"] = str(e["_id"])
-        return events
+        return await _fetch_events(limit=50)
     except Exception:
         return []

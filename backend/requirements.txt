@@ -1,0 +1,7 @@
+fastapi
+uvicorn[standard]
+aiomysql
+ultralytics
+opencv-python
+pyyaml
+numpy
